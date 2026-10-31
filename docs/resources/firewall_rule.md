@@ -24,7 +24,8 @@ An extra accept, drop or reject rule, which runs before the services. A drop or 
 - `comment` (String)
 - `port` (String) A port such as 5060 or a range such as 10000-20000; empty is every port.
 - `protocol` (String) tcp, udp or any (a port needs tcp or udp).
-- `sources` (Set of String) Addresses or CIDR ranges; empty is from anywhere.
+- `provider_id` (String) A template (built-in, such as hetrixtools-uptime, or apipbx_firewall_provider) whose addresses the rule lets in, kept current as the template's list changes; with sources, both.
+- `sources` (Set of String) Addresses or CIDR ranges; empty is from anywhere (unless provider_id is set).
 
 ### Read-Only
 

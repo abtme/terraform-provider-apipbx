@@ -307,6 +307,7 @@ type firewallRuleModel struct {
 	Protocol types.String `tfsdk:"protocol"`
 	Port     types.String `tfsdk:"port"`
 	Sources  types.Set    `tfsdk:"sources"`
+	Provider types.String `tfsdk:"provider_id"`
 	Comment  types.String `tfsdk:"comment"`
 }
 
@@ -327,7 +328,9 @@ func (r *firewallRuleResource) Schema(_ context.Context, _ resource.SchemaReques
 			"protocol": schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString("any"), PlanModifiers: replaceStr, Description: "tcp, udp or any (a port needs tcp or udp)."},
 			"port":     schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), PlanModifiers: replaceStr, Description: "A port such as 5060 or a range such as 10000-20000; empty is every port."},
 			"sources": schema.SetAttribute{Optional: true, Computed: true, ElementType: types.StringType, Default: setdefault.StaticValue(emptySet),
-				PlanModifiers: []planmodifier.Set{sameSources{}, setplanmodifier.RequiresReplace()}, Description: "Addresses or CIDR ranges; empty is from anywhere."},
+				PlanModifiers: []planmodifier.Set{sameSources{}, setplanmodifier.RequiresReplace()}, Description: "Addresses or CIDR ranges; empty is from anywhere (unless provider_id is set)."},
+			"provider_id": schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), PlanModifiers: replaceStr,
+				Description: "A template (built-in, such as hetrixtools-uptime, or apipbx_firewall_provider) whose addresses the rule lets in, kept current as the template's list changes; with sources, both."},
 			"comment": schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), PlanModifiers: replaceStr},
 		}}
 }
@@ -339,6 +342,7 @@ func (r *firewallRuleResource) Configure(_ context.Context, req resource.Configu
 func (m *firewallRuleModel) set(f client.FirewallRule) {
 	m.ID = idString(f.ID)
 	m.Action, m.Protocol, m.Port, m.Comment = types.StringValue(f.Action), types.StringValue(f.Protocol), types.StringValue(f.Port), types.StringValue(f.Comment)
+	m.Provider = types.StringValue(f.Provider)
 	m.Sources = sourceSet(f.Sources, m.Sources)
 }
 
@@ -348,7 +352,7 @@ func (r *firewallRuleResource) Create(ctx context.Context, req resource.CreateRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	f, err := r.c.CreateFirewallRule(ctx, client.FirewallRuleInput{Action: m.Action.ValueString(), Protocol: m.Protocol.ValueString(), Port: m.Port.ValueString(), Sources: stringsOf(m.Sources), Comment: m.Comment.ValueString()})
+	f, err := r.c.CreateFirewallRule(ctx, client.FirewallRuleInput{Action: m.Action.ValueString(), Protocol: m.Protocol.ValueString(), Port: m.Port.ValueString(), Sources: stringsOf(m.Sources), Provider: m.Provider.ValueString(), Comment: m.Comment.ValueString()})
 	if err != nil {
 		resp.Diagnostics.AddError("create firewall rule", err.Error())
 		return

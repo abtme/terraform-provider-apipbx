@@ -29,6 +29,7 @@ type firewallProviderModel struct {
 	Prefixes    types.Set    `tfsdk:"prefixes"`
 	Notes       types.List   `tfsdk:"notes"`
 	Verified    types.String `tfsdk:"verified"`
+	URL         types.String `tfsdk:"url"`
 }
 
 var providerHostType = types.ObjectType{AttrTypes: map[string]attr.Type{"host": types.StringType, "use": types.StringType}}
@@ -60,6 +61,8 @@ func (r *firewallProviderResource) Schema(_ context.Context, _ resource.SchemaRe
 			"notes": schema.ListAttribute{Optional: true, Computed: true, ElementType: types.StringType, Default: listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})),
 				Description: "Where the data comes from."},
 			"verified": schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), Description: "When it was last checked: addresses go stale."},
+			"url": schema.StringAttribute{Optional: true, Computed: true, Default: stringdefault.StaticString(""), Description: "An address list the provider publishes (https, one address or range a line): " +
+				"apipbxd fetches it daily while a carrier or rule uses the template and lets those addresses in too; a fetch that fails or shrinks a lot keeps the last good list."},
 		}}
 }
 
@@ -85,7 +88,7 @@ func (m *firewallProviderModel) notes() []string {
 }
 
 func (m *firewallProviderModel) set(p client.FirewallProvider) {
-	m.ID, m.Name, m.Description, m.Verified = types.StringValue(p.ID), types.StringValue(p.Name), types.StringValue(p.Description), types.StringValue(p.Verified)
+	m.ID, m.Name, m.Description, m.Verified, m.URL = types.StringValue(p.ID), types.StringValue(p.Name), types.StringValue(p.Description), types.StringValue(p.Verified), types.StringValue(p.URL)
 	hv := make([]attr.Value, 0, len(p.Hosts))
 	for _, h := range p.Hosts {
 		hv = append(hv, types.ObjectValueMust(providerHostType.AttrTypes, map[string]attr.Value{"host": types.StringValue(h.Host), "use": types.StringValue(h.Use)}))
@@ -106,7 +109,7 @@ func (r *firewallProviderResource) Create(ctx context.Context, req resource.Crea
 		return
 	}
 	p, err := r.c.CreateFirewallProvider(ctx, client.FirewallProviderInput{ID: m.ID.ValueString(), Name: m.Name.ValueString(), Description: m.Description.ValueString(),
-		Hosts: m.hosts(), Prefixes: stringsOf(m.Prefixes), Notes: m.notes(), Verified: m.Verified.ValueString()})
+		Hosts: m.hosts(), Prefixes: stringsOf(m.Prefixes), Notes: m.notes(), Verified: m.Verified.ValueString(), URL: m.URL.ValueString()})
 	if err != nil {
 		resp.Diagnostics.AddError("create firewall provider", err.Error())
 		return
@@ -138,7 +141,7 @@ func (r *firewallProviderResource) Update(ctx context.Context, req resource.Upda
 		pre = []string{}
 	}
 	p, err := r.c.UpdateFirewallProvider(ctx, m.ID.ValueString(), client.FirewallProviderPatch{Name: ptr(m.Name.ValueString()), Description: ptr(m.Description.ValueString()),
-		Hosts: &hosts, Prefixes: &pre, Notes: &notes, Verified: ptr(m.Verified.ValueString())})
+		Hosts: &hosts, Prefixes: &pre, Notes: &notes, Verified: ptr(m.Verified.ValueString()), URL: ptr(m.URL.ValueString())})
 	if err != nil {
 		resp.Diagnostics.AddError("update firewall provider", err.Error())
 		return

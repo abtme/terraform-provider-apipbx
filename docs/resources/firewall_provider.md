@@ -26,6 +26,7 @@ A carrier template of your own: a provider's gateways and address blocks, kept o
 - `hosts` (Attributes List) The provider's gateways; their addresses are looked up every minute. (see [below for nested schema](#nestedatt--hosts))
 - `notes` (List of String) Where the data comes from.
 - `prefixes` (Set of String) Every address block the provider announces (IPv4 and IPv6). At least one host or block is needed.
+- `url` (String) An address list the provider publishes (https, one address or range a line): apipbxd fetches it daily while a carrier or rule uses the template and lets those addresses in too; a fetch that fails or shrinks a lot keeps the last good list.
 - `verified` (String) When it was last checked: addresses go stale.
 
 <a id="nestedatt--hosts"></a>

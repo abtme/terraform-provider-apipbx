@@ -1473,6 +1473,7 @@ type FirewallRule struct {
 	Protocol string   `json:"protocol"`
 	Port     string   `json:"port"`
 	Sources  []string `json:"sources"`
+	Provider string   `json:"provider"` // a template whose addresses the rule lets in (with Sources)
 	Comment  string   `json:"comment"`
 }
 
@@ -1481,6 +1482,7 @@ type FirewallRuleInput struct {
 	Protocol string   `json:"protocol,omitempty"`
 	Port     string   `json:"port,omitempty"`
 	Sources  []string `json:"sources,omitempty"`
+	Provider string   `json:"provider,omitempty"`
 	Comment  string   `json:"comment,omitempty"`
 }
 
@@ -1586,6 +1588,7 @@ type FirewallProvider struct {
 	Prefixes    []string               `json:"prefixes"`
 	Notes       []string               `json:"notes"`
 	Verified    string                 `json:"verified"`
+	URL         string                 `json:"url"` // an address list the provider publishes, fetched daily while used
 	Builtin     bool                   `json:"builtin"`
 }
 
@@ -1602,6 +1605,7 @@ type FirewallProviderInput struct {
 	Prefixes    []string               `json:"prefixes"`
 	Notes       []string               `json:"notes"`
 	Verified    string                 `json:"verified"`
+	URL         string                 `json:"url,omitempty"`
 }
 
 type FirewallProviderPatch struct {
@@ -1611,6 +1615,7 @@ type FirewallProviderPatch struct {
 	Prefixes    *[]string               `json:"prefixes,omitempty"`
 	Notes       *[]string               `json:"notes,omitempty"`
 	Verified    *string                 `json:"verified,omitempty"`
+	URL         *string                 `json:"url,omitempty"`
 }
 
 func (c *Client) CreateFirewallProvider(ctx context.Context, in FirewallProviderInput) (FirewallProvider, error) {
@@ -1712,4 +1717,34 @@ func (c *Client) MakeBackupKey(ctx context.Context) (string, error) {
 		PublicKey string `json:"public_key"`
 	}](ctx, c, "/v1/backup/remote/key", map[string]any{"regenerate": false})
 	return out.PublicKey, err
+}
+
+// CodeCallExtension is one extension allowed to place code calls, with the tenant's announcement played first (0: none).
+type CodeCallExtension struct {
+	TenantID     int64  `json:"tenant_id"`
+	Extension    string `json:"extension"`
+	Announcement int64  `json:"announcement"`
+}
+
+// CodeCallSettings are who may place code calls (POST /v1/me/code-calls) and how many.
+type CodeCallSettings struct {
+	Extensions []CodeCallExtension `json:"extensions"`
+	PerHour    int64               `json:"per_hour"`
+	PerNumber  int64               `json:"per_number_per_hour"`
+	Stored     bool                `json:"stored,omitempty"`
+	Available  bool                `json:"available,omitempty"`
+}
+
+func (c *Client) GetCodeCalls(ctx context.Context) (CodeCallSettings, error) {
+	return get[CodeCallSettings](ctx, c, "/v1/settings/code-calls")
+}
+
+// PutCodeCalls replaces the code-call settings.
+func (c *Client) PutCodeCalls(ctx context.Context, s CodeCallSettings) (CodeCallSettings, error) {
+	var out CodeCallSettings
+	if s.Extensions == nil {
+		s.Extensions = []CodeCallExtension{}
+	}
+	err := c.do(ctx, "PUT", "/v1/settings/code-calls", s, &out)
+	return out, err
 }
